@@ -42,8 +42,7 @@ app.get('/confirm', async (req, res) => {
 
 app.get('/list', async (req, res) => {
   try {
-    const attendanceList = await Attendance.find()
-    return res.json(attendanceList)
+    return res.send('<h1>presença confirmada</h1>')
   } catch (error) {
     return res.status(500).json({ error: 'Internal server error' })
   }

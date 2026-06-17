@@ -36,14 +36,10 @@ describe('Attendance Server (MongoDB)', () => {
   });
 
   it('should be able to list attendance', async () => {
-    await Attendance.create({ name: 'Jane Doe', confirmed: false });
-
     const response = await request(app).get('/list');
 
     expect(response.status).toBe(200);
-    expect(response.body).toHaveLength(1);
-    expect(response.body[0].name).toBe('Jane Doe');
-    expect(response.body[0].confirmed).toBe(false);
+    expect(response.text).toContain('<h1>presença confirmada</h1>');
   });
 
   it('should update existing attendance', async () => {
