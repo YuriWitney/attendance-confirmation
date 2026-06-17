@@ -1,61 +1,52 @@
-/* eslint-disable @typescript-eslint/no-base-to-string */
-/* eslint-disable @typescript-eslint/restrict-template-expressions */
 import express from 'express'
 import cors from 'cors'
-import fs from 'fs'
-import path from 'path'
+import mongoose from 'mongoose'
+import { Attendance } from './models/Attendance'
 
 export const app = express()
-const port = 3333
-const dbPath = path.resolve(__dirname, 'db.json')
+const port = process.env.PORT ?? 3333
+const mongoUri = process.env.MONGODB_URI ?? 'mongodb://localhost:27017/attendance'
 
 app.use(cors())
 app.use(express.json())
 
-interface Attendance {
-  name: string
-  confirmed: boolean
+// Database connection
+if (process.env.NODE_ENV !== 'test') {
+  mongoose.connect(mongoUri)
+    .then(() => console.log('Connected to MongoDB'))
+    .catch((err) => console.error('Could not connect to MongoDB', err))
 }
 
-export const readDb = (): Attendance[] => {
-  try {
-    const data = fs.readFileSync(dbPath, 'utf-8')
-    return JSON.parse(data)
-  } catch (error) {
-    return []
-  }
-}
-
-export const writeDb = (data: Attendance[]): void => {
-  fs.writeFileSync(dbPath, JSON.stringify(data, null, 2))
-}
-
-app.get('/confirm', (req, res) => {
+app.get('/confirm', async (req, res) => {
   const { name, confirmed } = req.query
 
-  if (name === undefined || confirmed === undefined) {
+  if (!name || confirmed === undefined) {
     return res.status(400).json({ error: 'Name and confirmed status are required' })
   }
 
   const isConfirmed = confirmed === 'true'
-  const attendanceList = readDb()
+  const nameStr = name as string
 
-  const existingIndex = attendanceList.findIndex(item => item.name === name)
+  try {
+    const attendance = await Attendance.findOneAndUpdate(
+      { name: nameStr },
+      { confirmed: isConfirmed },
+      { upsert: true, new: true }
+    )
 
-  if (existingIndex !== -1) {
-    attendanceList[existingIndex].confirmed = isConfirmed
-  } else {
-    attendanceList.push({ name: name as string, confirmed: isConfirmed })
+    return res.json({ message: `Attendance updated for ${name}`, status: attendance.confirmed })
+  } catch (error) {
+    return res.status(500).json({ error: 'Internal server error' })
   }
-
-  writeDb(attendanceList)
-
-  return res.json({ message: `Attendance updated for ${name}`, status: isConfirmed })
 })
 
-app.get('/list', (req, res) => {
-  const attendanceList = readDb()
-  return res.json(attendanceList)
+app.get('/list', async (req, res) => {
+  try {
+    const attendanceList = await Attendance.find()
+    return res.json(attendanceList)
+  } catch (error) {
+    return res.status(500).json({ error: 'Internal server error' })
+  }
 })
 
 if (process.env.NODE_ENV !== 'test') {
